@@ -198,17 +198,19 @@ class MobileUsageConsumer:
                     if msg.error().code() == KafkaError._PARTITION_EOF:
                         logger.debug(f"Reached end of partition: {msg.partition()}")
                     else:
-                        raise KafkaException(msg.error())
-                else:
-                    self.process_message(msg)
-                    
-        except KeyboardInterrupt:
-            logger.info("Interrupted by user")
-        finally:
-            self.stop()
-    
-    def stop(self):
-        """Stop the consumer gracefully."""
+msg = self.consumer.poll(timeout=1.0)
+if msg is None:
+    continue
+if msg.error():
+    error = msg.error()
+    if error.code() == KafkaError.UNKNOWN_TOPIC_OR_PART:
+        logger.warning(f"Topic not available: {error}. Waiting for topic creation...")
+        time.sleep(5)
+        continue
+    elif error.code() != KafkaError._PARTITION_EOF:
+        logger.error(f"Kafka error: {error}")
+        raise KafkaException(error)
+    continue
         logger.info("Stopping consumer...")
         self.running = False
         
